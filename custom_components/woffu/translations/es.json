@@ -1,5 +1,19 @@
   {
-    "entity": {
+    "services": {
+    "clock_in": {
+      "name": "Fichar entrada",
+      "description": "Registra la entrada de las cuentas de Woffu seleccionadas."
+    },
+    "clock_out": {
+      "name": "Fichar salida",
+      "description": "Registra la salida de las cuentas de Woffu seleccionadas."
+    },
+    "toggle": {
+      "name": "Alternar estado de fichaje",
+      "description": "Alterna el estado de fichaje de las cuentas de Woffu seleccionadas."
+    }
+  },
+  "entity": {
       "sensor": {
         "worked_time_today": {
           "name": "Tiempo trabajado hoy"

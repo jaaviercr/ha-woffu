@@ -1,4 +1,18 @@
 {
+  "services": {
+    "clock_in": {
+      "name": "Fitxar entrada",
+      "description": "Registra l'entrada dels comptes de Woffu seleccionats."
+    },
+    "clock_out": {
+      "name": "Fitxar sortida",
+      "description": "Registra la sortida dels comptes de Woffu seleccionats."
+    },
+    "toggle": {
+      "name": "Alternar estat de fitxatge",
+      "description": "Alterna l'estat de fitxatge dels comptes de Woffu seleccionats."
+    }
+  },
   "entity": {
     "sensor": {
         "worked_time_today": {

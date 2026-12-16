@@ -73,6 +73,24 @@ Woffu decides whether a new sign is an entry or an exit based on the signs alrea
 
 To avoid registering the opposite of what you asked for, the integration always reads your current status from Woffu immediately before sending a sign, and it sends nothing when you are already in the requested state. This makes the switch slightly slower, but it prevents an accidental clock-in when you meant to clock out.
 
+## Services
+
+The integration provides these entity services for its clock-in switch entities:
+
+| Service | Description |
+| --- | --- |
+| `woffu.clock_in` | Clock in the selected Woffu accounts. |
+| `woffu.clock_out` | Clock out the selected Woffu accounts. |
+| `woffu.toggle` | Toggle clock state for the selected Woffu accounts. |
+
+Select one or more Woffu clock-in switches as targets. For example:
+
+```yaml
+action: woffu.clock_out
+target:
+  entity_id: switch.woffu_user_clock_in
+```
+
 ## Known limitations
 
 - Changes made outside Home Assistant, such as clocking out from the Woffu app, appear after the next update, so up to the configured scan interval.
@@ -96,7 +114,6 @@ When reporting a problem, include the Home Assistant version, the integration ve
 
 ## Roadmap
 
-- Expose clocking as a service.
 - Improve caching and add a manual refresh.
 - Read Woffu's schedule, holiday and absence data to expose expected work hours and day type.
 

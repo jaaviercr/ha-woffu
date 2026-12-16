@@ -1,14 +1,20 @@
 """Tests for the Woffu switch entity."""
 
-from unittest.mock import AsyncMock, MagicMock
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.woffu.const import DOMAIN
+from custom_components.woffu.const import (
+    DOMAIN,
+    SERVICE_CLOCK_IN,
+    SERVICE_CLOCK_OUT,
+    SERVICE_TOGGLE,
+)
 from custom_components.woffu.coordinator import WoffuAPIData, WoffuCoordinator
-from custom_components.woffu.switch import WoffuSwitch
+from custom_components.woffu.switch import WoffuSwitch, async_setup_entry
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 
@@ -86,3 +92,40 @@ async def test_consecutive_clock_commands_follow_requested_states(switch):
     ]
     assert coordinator.async_request_refresh.await_count == 2
     assert entity.is_on is False
+
+
+async def test_toggle_clock_state(switch):
+    """Toggle clocks in when currently out and out when currently in."""
+    entity, coordinator = switch
+
+    await entity.async_toggle()
+
+    coordinator.api.async_clock_in_out.assert_awaited_once_with(True)
+    assert entity.is_on is True
+
+
+async def test_switch_setup_registers_clock_services(hass):
+    """Switch setup registers clock-in, clock-out and toggle entity services."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_USERNAME: "user@example.com", CONF_PASSWORD: "secret"},
+        unique_id="user@example.com",
+    )
+    entry.add_to_hass(hass)
+    coordinator = MagicMock()
+    entry.runtime_data = SimpleNamespace(coordinator=coordinator)
+    platform = MagicMock()
+    async_add_entities = MagicMock()
+
+    with patch(
+        "custom_components.woffu.switch.async_get_current_platform",
+        return_value=platform,
+    ):
+        await async_setup_entry(hass, entry, async_add_entities)
+
+    assert platform.async_register_entity_service.call_args_list == [
+        ((SERVICE_CLOCK_IN, {}, "async_turn_on"),),
+        ((SERVICE_CLOCK_OUT, {}, "async_turn_off"),),
+        ((SERVICE_TOGGLE, {}, "async_toggle"),),
+    ]
+    async_add_entities.assert_called_once()

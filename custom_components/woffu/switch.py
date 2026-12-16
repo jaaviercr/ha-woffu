@@ -5,7 +5,12 @@ from homeassistant.components.switch import (
     SwitchEntity,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import (
+    AddEntitiesCallback,
+    async_get_current_platform,
+)
+
+from .const import SERVICE_CLOCK_IN, SERVICE_CLOCK_OUT, SERVICE_TOGGLE
 
 from . import WoffuConfigEntry
 from .coordinator import WoffuCoordinator
@@ -19,6 +24,11 @@ async def async_setup_entry(
 ):
     """Set up the Switch entity."""
     coordinator: WoffuCoordinator = config_entry.runtime_data.coordinator
+
+    platform = async_get_current_platform()
+    platform.async_register_entity_service(SERVICE_CLOCK_IN, {}, "async_turn_on")
+    platform.async_register_entity_service(SERVICE_CLOCK_OUT, {}, "async_turn_off")
+    platform.async_register_entity_service(SERVICE_TOGGLE, {}, "async_toggle")
 
     async_add_entities([WoffuSwitch(coordinator)])
 
@@ -54,3 +64,7 @@ class WoffuSwitch(WoffuEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs) -> None:
         """Clock out."""
         await self._async_clock(False)
+
+    async def async_toggle(self, **kwargs) -> None:
+        """Toggle the current clock state."""
+        await self._async_clock(not bool(self.is_on))

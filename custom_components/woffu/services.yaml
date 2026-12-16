@@ -1,0 +1,23 @@
+clock_in:
+  name: Clock in
+  description: Clock in the selected Woffu accounts.
+  target:
+    entity:
+      integration: woffu
+      domain: switch
+
+clock_out:
+  name: Clock out
+  description: Clock out the selected Woffu accounts.
+  target:
+    entity:
+      integration: woffu
+      domain: switch
+
+toggle:
+  name: Toggle clock state
+  description: Toggle the clock state of the selected Woffu accounts.
+  target:
+    entity:
+      integration: woffu
+      domain: switch

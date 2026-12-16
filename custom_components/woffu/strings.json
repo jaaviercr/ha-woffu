@@ -17,6 +17,20 @@
       }
     }
   },
+  "services": {
+    "clock_in": {
+      "name": "Clock in",
+      "description": "Clock in the selected Woffu accounts."
+    },
+    "clock_out": {
+      "name": "Clock out",
+      "description": "Clock out the selected Woffu accounts."
+    },
+    "toggle": {
+      "name": "Toggle clock state",
+      "description": "Toggle the clock state of the selected Woffu accounts."
+    }
+  },
   "config": {
     "abort": {
       "already_configured": "This Woffu account is already configured",
