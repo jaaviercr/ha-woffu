@@ -23,6 +23,15 @@
         },
         "worked_time_this_week": {
           "name": "Tiempo trabajado esta semana"
+        },
+        "expected_time_today": {
+          "name": "Tiempo previsto hoy"
+        },
+        "expected_time_this_week": {
+          "name": "Tiempo previsto esta semana"
+        },
+        "day_type_today": {
+          "name": "Tipo de día de hoy"
         }
       },
       "switch": {

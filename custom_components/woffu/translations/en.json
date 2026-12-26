@@ -23,6 +23,15 @@
         },
         "worked_time_this_week": {
           "name": "Worked time this week"
+        },
+        "expected_time_today": {
+          "name": "Expected work time today"
+        },
+        "expected_time_this_week": {
+          "name": "Expected work time this week"
+        },
+        "day_type_today": {
+          "name": "Day type today"
         }
       },
       "switch": {

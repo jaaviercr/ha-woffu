@@ -23,6 +23,15 @@
         },
         "worked_time_this_week": {
           "name": "Temps treballat aquesta setmana"
+        },
+        "expected_time_today": {
+          "name": "Temps previst avui"
+        },
+        "expected_time_this_week": {
+          "name": "Temps previst aquesta setmana"
+        },
+        "day_type_today": {
+          "name": "Tipus de dia d'avui"
         }
     },
     "switch": {

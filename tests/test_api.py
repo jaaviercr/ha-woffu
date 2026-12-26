@@ -134,6 +134,69 @@ async def test_historical_range_uses_diary_hours_and_zero_fills_missing_days():
     assert api._last_signs is None
 
 
+async def test_expected_hours_use_hours_to_work_and_keep_schedule_details():
+    """Expected hours reflect holiday adjustments, not raw schedule hours."""
+    requested_urls = []
+
+    def request(method, url, **_kwargs):
+        if url.endswith("/token"):
+            return FakeResponse(200, {"access_token": "token"})
+        if url.endswith("/api/users/"):
+            return FakeResponse(200, {"UserId": 4242})
+        requested_urls.append(url)
+        return FakeResponse(
+            200,
+            {
+                "Diaries": [
+                    {
+                        "Date": "2026-06-24T00:00:00.000",
+                        "ScheduleHours": 8.0,
+                        "HoursToWork": 0.0,
+                        "IsHoliday": True,
+                        "IsWeekend": False,
+                        "IsEvent": False,
+                        "Name": "San Juan",
+                    }
+                ]
+            },
+        )
+
+    api = API("user", "secret", FakeSession(request))
+
+    workdays = await api.async_get_expected_workdays_for_range(
+        date(2026, 6, 24), date(2026, 6, 24)
+    )
+
+    assert workdays[date(2026, 6, 24)].expected_minutes == 0
+    assert workdays[date(2026, 6, 24)].scheduled_minutes == 480
+    assert workdays[date(2026, 6, 24)].is_holiday is True
+    assert workdays[date(2026, 6, 24)].is_weekend is False
+    assert workdays[date(2026, 6, 24)].name == "San Juan"
+    assert "pageSize=4" in requested_urls[0]
+
+
+async def test_expected_hours_reject_incomplete_diary_range():
+    """Missing diary dates must not create a misleading weekly expected total."""
+    api = API(
+        "user",
+        "secret",
+        FakeSession(
+            lambda _method, url, **_kwargs: (
+                FakeResponse(200, {"access_token": "token"})
+                if url.endswith("/token")
+                else FakeResponse(200, {"UserId": 4242})
+                if url.endswith("/api/users/")
+                else FakeResponse(200, {"Diaries": []})
+            )
+        ),
+    )
+
+    with pytest.raises(APIConnectionError, match="incomplete expected-hours range"):
+        await api.async_get_expected_workdays_for_range(
+            date(2026, 6, 24), date(2026, 6, 24)
+        )
+
+
 async def test_historical_range_rejects_invalid_worked_hours():
     """Invalid diary totals must not enter the weekly sum."""
     api = API(

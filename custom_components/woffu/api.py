@@ -40,6 +40,18 @@ class WorkdaySnapshot:
     sign_count: int
 
 
+@dataclass(frozen=True)
+class ExpectedWorkday:
+    """Expected hours and day classification from a Woffu diary."""
+
+    scheduled_minutes: int | float
+    expected_minutes: int | float
+    is_holiday: bool
+    is_weekend: bool
+    is_event: bool
+    name: str | None
+
+
 class API:
     """Class API for connecting to Woffu API."""
 
@@ -207,33 +219,14 @@ class API:
         self, start_date: date, end_date: date
     ) -> dict[date, int | float]:
         """Return Woffu's calculated worked minutes for every date in a range."""
-        if end_date < start_date:
-            raise ValueError("end_date must not be before start_date")
-
-        token = await self.async_get_access_token()
-        user_id = await self.async_get_user_id(token)
-        page_size = (end_date - start_date).days + 3
-        result = await self._request(
-            "get",
-            f"{BASE_URL}/api/users/{user_id}/diaries/presence"
-            f"?fromDate={start_date:%Y-%m-%d}&toDate={end_date:%Y-%m-%d}"
-            f"&pageIndex=0&pageSize={page_size}",
-            headers=self.get_auth_headers(token),
-        )
-        if not isinstance(result, dict) or not isinstance(result.get("Diaries"), list):
-            raise APIConnectionError("Woffu diary response contained invalid data")
+        diaries = await self._fetch_diaries_for_range(start_date, end_date)
 
         minutes_by_date = {
             start_date + timedelta(days=offset): 0
             for offset in range((end_date - start_date).days + 1)
         }
-        for diary in result["Diaries"]:
-            if not isinstance(diary, dict) or not isinstance(diary.get("Date"), str):
-                raise APIConnectionError("Woffu returned an invalid diary")
-            try:
-                diary_date = date.fromisoformat(diary["Date"][:10])
-            except ValueError as err:
-                raise APIConnectionError("Woffu returned an invalid diary date") from err
+        for diary in diaries:
+            diary_date = self._parse_diary_date(diary)
             if diary_date not in minutes_by_date:
                 raise APIConnectionError(
                     f"Woffu returned a diary outside the requested range: "
@@ -252,6 +245,107 @@ class API:
             minutes_by_date[diary_date] += worked_hours * 60
 
         return minutes_by_date
+
+    async def async_get_expected_workdays_for_range(
+        self, start_date: date, end_date: date
+    ) -> dict[date, ExpectedWorkday]:
+        """Return expected hours and day types for every date in a range."""
+        diaries = await self._fetch_diaries_for_range(start_date, end_date)
+        expected_by_date: dict[date, ExpectedWorkday] = {}
+        requested_dates = {
+            start_date + timedelta(days=offset)
+            for offset in range((end_date - start_date).days + 1)
+        }
+
+        for diary in diaries:
+            diary_date = self._parse_diary_date(diary)
+            if diary_date not in requested_dates:
+                raise APIConnectionError(
+                    f"Woffu returned a diary outside the requested range: "
+                    f"{diary_date.isoformat()}"
+                )
+            if diary_date in expected_by_date:
+                raise APIConnectionError(
+                    f"Woffu returned duplicate diaries for {diary_date.isoformat()}"
+                )
+
+            hours_to_work = diary.get("HoursToWork")
+            schedule_hours = diary.get("ScheduleHours")
+            for field, value in (
+                ("HoursToWork", hours_to_work),
+                ("ScheduleHours", schedule_hours),
+            ):
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, (int, float))
+                    or not math.isfinite(value)
+                ):
+                    raise APIConnectionError(
+                        f"Woffu returned invalid {field} for {diary_date.isoformat()}"
+                    )
+
+            flags = {}
+            for field in ("IsHoliday", "IsWeekend", "IsEvent"):
+                value = diary.get(field)
+                if not isinstance(value, bool):
+                    raise APIConnectionError(
+                        f"Woffu returned invalid {field} for {diary_date.isoformat()}"
+                    )
+                flags[field] = value
+
+            name = diary.get("Name")
+            if name is not None and not isinstance(name, str):
+                raise APIConnectionError(
+                    f"Woffu returned invalid Name for {diary_date.isoformat()}"
+                )
+
+            expected_by_date[diary_date] = ExpectedWorkday(
+                scheduled_minutes=schedule_hours * 60,
+                expected_minutes=hours_to_work * 60,
+                is_holiday=flags["IsHoliday"],
+                is_weekend=flags["IsWeekend"],
+                is_event=flags["IsEvent"],
+                name=name,
+            )
+
+        if set(expected_by_date) != requested_dates:
+            raise APIConnectionError("Woffu returned an incomplete expected-hours range")
+
+        return expected_by_date
+
+    async def _fetch_diaries_for_range(
+        self, start_date: date, end_date: date
+    ) -> list[dict[str, Any]]:
+        """Fetch diaries for a date range using the authenticated web API."""
+        if end_date < start_date:
+            raise ValueError("end_date must not be before start_date")
+
+        token = await self.async_get_access_token()
+        user_id = await self.async_get_user_id(token)
+        page_size = (end_date - start_date).days + 3
+        result = await self._request(
+            "get",
+            f"{BASE_URL}/api/users/{user_id}/diaries/presence"
+            f"?fromDate={start_date:%Y-%m-%d}&toDate={end_date:%Y-%m-%d}"
+            f"&pageIndex=0&pageSize={page_size}",
+            headers=self.get_auth_headers(token),
+        )
+        if not isinstance(result, dict) or not isinstance(result.get("Diaries"), list):
+            raise APIConnectionError("Woffu diary response contained invalid data")
+
+        for diary in result["Diaries"]:
+            self._parse_diary_date(diary)
+        return result["Diaries"]
+
+    @staticmethod
+    def _parse_diary_date(diary: dict[str, Any]) -> date:
+        """Return a validated diary date."""
+        if not isinstance(diary, dict) or not isinstance(diary.get("Date"), str):
+            raise APIConnectionError("Woffu returned an invalid diary")
+        try:
+            return date.fromisoformat(diary["Date"][:10])
+        except ValueError as err:
+            raise APIConnectionError("Woffu returned an invalid diary date") from err
 
     async def _fetch_signs_for_date(
         self, token: str, user_id: int, work_date: date | datetime
