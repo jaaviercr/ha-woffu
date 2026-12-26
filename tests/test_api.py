@@ -172,7 +172,7 @@ async def test_expected_hours_use_hours_to_work_and_keep_schedule_details():
     assert workdays[date(2026, 6, 24)].is_holiday is True
     assert workdays[date(2026, 6, 24)].is_weekend is False
     assert workdays[date(2026, 6, 24)].name == "San Juan"
-    assert "pageSize=4" in requested_urls[0]
+    assert "pageSize=3" in requested_urls[0]
 
 
 async def test_expected_hours_reject_incomplete_diary_range():
